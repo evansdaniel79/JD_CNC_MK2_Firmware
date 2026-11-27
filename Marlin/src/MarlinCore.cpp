@@ -137,6 +137,10 @@
   #include "module/servo.h"
 #endif
 
+#if ENABLED(ESC_SPINDLE)
+  #include "feature/esc_spindle.h"
+#endif
+
 #if HAS_MOTOR_CURRENT_DAC
   #include "feature/dac/stepper_dac.h"
 #endif
@@ -370,6 +374,7 @@ void startOrResumeJob() {
     IF_DISABLED(SD_ABORT_NO_COOLDOWN, thermalManager.disable_all_heaters());
 
     TERN(HAS_CUTTER, cutter.kill(), thermalManager.zero_fan_speeds()); // Full cutter shutdown including ISR control
+    TERN_(ESC_SPINDLE, esc.stop());   // Ramp the spindle down when a cut is aborted
 
     wait_for_heatup = false;
 
@@ -794,6 +799,9 @@ void idle(const bool no_stepper_sleep/*=false*/) {
   // Manage Heaters (and Watchdog)
   thermalManager.task();
 
+  // ESC spindle arm timer and smooth ramp
+  TERN_(ESC_SPINDLE, esc.tick());
+
   // Max7219 heartbeat, animation, etc
   TERN_(MAX7219_DEBUG, max7219.idle_tasks());
 
@@ -894,6 +902,7 @@ void kill(FSTR_P const lcd_error/*=nullptr*/, FSTR_P const lcd_component/*=nullp
   thermalManager.disable_all_heaters();
 
   TERN_(HAS_CUTTER, cutter.kill()); // Full cutter shutdown including ISR control
+  TERN_(ESC_SPINDLE, esc.kill());   // Spindle to idle immediately
 
   // Echo the LCD message to serial for extra context
   if (lcd_error) { SERIAL_ECHO_START(); SERIAL_ECHOLNF(lcd_error); }
@@ -930,6 +939,7 @@ void minkill(const bool steppers_off/*=false*/) {
   thermalManager.disable_all_heaters();
 
   TERN_(HAS_CUTTER, cutter.kill());  // Reiterate cutter shutdown
+  TERN_(ESC_SPINDLE, esc.kill());    // Reiterate spindle idle
 
   // Power off all steppers (for M112) or just the E steppers
   steppers_off ? stepper.disable_all_steppers() : stepper.disable_e_steppers();
@@ -1371,6 +1381,10 @@ void setup() {
 
   #if HAS_SERVOS
     SETUP_RUN(servo_init());
+  #endif
+
+  #if ENABLED(ESC_SPINDLE)
+    SETUP_RUN(esc.init());   // Start idle pulses so the ESC arms itself
   #endif
 
   #if HAS_Z_SERVO_PROBE

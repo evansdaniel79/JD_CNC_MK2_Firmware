@@ -96,6 +96,10 @@ void menu_configuration();
   void menu_spindle_laser();
 #endif
 
+#if ENABLED(ESC_SPINDLE)
+  void menu_esc_spindle();
+#endif
+
 #if ENABLED(PREHEAT_SHORTCUT_MENU_ITEM)
   void menu_preheat_only();
 #endif
@@ -333,6 +337,10 @@ void menu_main() {
 
   #if HAS_CUTTER
     SUBMENU(MSG_CUTTER(MENU), STICKY_SCREEN(menu_spindle_laser));
+  #endif
+
+  #if ENABLED(ESC_SPINDLE)
+    SUBMENU_F(F("Spindle"), menu_esc_spindle);
   #endif
 
   #if HAS_TEMPERATURE

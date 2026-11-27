@@ -1,138 +1,108 @@
-<p align="center"><img src="buildroot/share/pixmaps/logo/marlin-outrun-nf-500.png" height="250" alt="MarlinFirmware's logo" /></p>
+# JD CNC MK2 Firmware
 
-<h1 align="center">Marlin 3D Printer Firmware</h1>
+Custom [Marlin](https://marlinfw.org/) 2.1 firmware for **JD CNC MK2**, a home-built CNC that cuts foam board with a vibrating needle. It runs on an old 3D printer controller board, so Marlin does the motion, homing, bed leveling and LCD, and a small custom module drives the cutting spindle.
 
-<p align="center">
-<a href="/LICENSE"><img alt="GPL-V3.0 License" src="https://img.shields.io/github/license/marlinfirmware/marlin.svg"></a>
-<a href="https://github.com/MarlinFirmware/Marlin/graphs/contributors"><img alt="Contributors" src="https://img.shields.io/github/contributors/marlinfirmware/marlin.svg"></a>
-<a href="https://github.com/MarlinFirmware/Marlin/releases"><img alt="Last Release Date" src="https://img.shields.io/github/release-date/MarlinFirmware/Marlin"></a>
-<a href="https://github.com/MarlinFirmware/Marlin/actions/workflows/ci-build-tests.yml"><img alt="CI Status" src="https://github.com/MarlinFirmware/Marlin/actions/workflows/ci-build-tests.yml/badge.svg"></a>
-<a href="https://github.com/sponsors/thinkyhead"><img alt="GitHub Sponsors" src="https://img.shields.io/github/sponsors/thinkyhead?color=db61a2"></a>
-<br />
-<a href="https://fosstodon.org/@marlinfirmware"><img alt="Follow MarlinFirmware on Mastodon" src="https://img.shields.io/mastodon/follow/109450200866020466?domain=https%3A%2F%2Ffosstodon.org&logoColor=%2300B&style=social"></a>
-</p>
+This is a fork of the Marlin 3D printer firmware with the configuration, a spindle (ESC) driver and a few CNC-flavored menu changes added. Everything not listed under [What's different from stock Marlin](#whats-different-from-stock-marlin) is stock Marlin.
 
-Additional documentation can be found at the [Marlin Home Page](//marlinfw.org/).
-Please test this firmware and let us know if it misbehaves in any way. Volunteers are standing by!
+## The machine
 
-## Marlin 2.1
+| | |
+|---|---|
+| **Controller** | MKS Gen 1.3 (ATmega2560) |
+| **Display** | RepRap Discount Full Graphic Smart Controller (LCD + encoder + SD card) |
+| **Work area** | 755.5 x 494 mm (X x Y), Z -9 to 32 mm |
+| **Motion** | A4988 drivers. X single stepper. **Dual Y steppers with dual Y endstops**, so the gantry squares itself on every homing |
+| **Z axis** | Stepper mounted on the tool head, so the frame does not move up and down |
+| **Probe / leveling** | BLTouch with Unified Bed Leveling (UBL), mesh loaded from slot 0 |
+| **Cutter** | A needle driven up and down by a cam on an RC-plane brushless motor, run by a BLHeli ESC on a servo port |
+| **Material** | Foam board sheets cut over a sacrificial buffer sheet |
+| **Frame** | 20x20 aluminium extrusion moving parts on a plywood and 2x6 base |
+| **Power** | 24 V supply for the board and motors, a 5 A buck converter down to 12 V for the ESC. The BLTouch runs from the ESC's 5 V regulator on the tool head |
 
-Marlin 2.1 continues to support both 32-bit ARM and 8-bit AVR boards while adding support for up to 9 coordinated axes and to up to 8 extruders.
+## What's different from stock Marlin
 
-Download earlier versions of Marlin on the [Releases page](//github.com/MarlinFirmware/Marlin/releases).
+- **Machine configuration**: `Marlin/Configuration.h` and `Marlin/Configuration_adv.h` are set up for this machine (no extruders, dual Y with dual endstops, BLTouch + UBL, Z safe homing, MKS Gen 1.3 pins).
+- **ESC spindle** (`Marlin/src/feature/esc_spindle.*`): auto-arming, smooth ramping, 0-100% speed, `M3`/`M5` support. See [Spindle control](#spindle-control).
+- **LCD**: new **Spindle** menu, and the SD menu reads **Cut from Media** instead of "Print from Media".
+- **`M280` on the ESC servo ramps** instead of jumping to the new value, so older G-code that uses `M280 P1 S...` still works.
 
-## Example Configurations
+## Spindle control
 
-Before you can build Marlin for your machine you'll need a configuration for your specific hardware. Upon request, your vendor will be happy to provide you with the complete source code and configurations for your machine, but you'll need to get updated configuration files if you want to install a newer version of Marlin. Fortunately, Marlin users have contributed dozens of tested configurations to get you started. Visit the [MarlinFirmware/Configurations](//github.com/MarlinFirmware/Configurations) repository to find the right configuration for your hardware.
+The spindle ESC is on servo index 1 (`ESC_SERVO_NR`). The BLTouch stays on servo 0.
 
-## Building Marlin 2.1
+**Arming happens automatically.** At boot the firmware starts sending the idle pulse and, after `ESC_ARM_TIME_MS`, accepts speed commands. You do not need to send any arming G-code. Speed commands that arrive before the ESC is armed are refused with `ESC not armed yet` (G-code waits for arming instead of failing).
 
-To build and upload Marlin you will use one of these tools:
+**Speed is a percentage.** 0% is the idle pulse (stopped). 1-100% maps in a straight line from `ESC_START_US` to `ESC_MAX_US`. Every change ramps at `ESC_RAMP_UP_US_PER_S` / `ESC_RAMP_DOWN_US_PER_S`, and aborting a cut from the LCD ramps the spindle down.
 
-- The free [Visual Studio Code](//code.visualstudio.com/download) using the [Auto Build Marlin](//marlinfw.org/docs/basics/auto_build_marlin.html) extension.
-- The free [Arduino IDE](//www.arduino.cc/en/main/software) : See [Building Marlin with Arduino](//marlinfw.org/docs/basics/install_arduino.html)
-- You can also use VSCode with devcontainer : See [Installing Marlin (VSCode devcontainer)](http://marlinfw.org/docs/basics/install_devcontainer_vscode.html).
+### G-code
 
-Marlin is optimized to build with the **PlatformIO IDE** extension for **Visual Studio Code**. You can still build Marlin with **Arduino IDE**, and we hope to improve the Arduino build experience, but at this time PlatformIO is the better choice.
+| Command | Action |
+|---|---|
+| `M3 S<0-100>` | Spindle on at that percentage. Ramps, and waits until the speed is reached before the next line runs |
+| `M3` | Spindle on at the last speed used (or `ESC_DEFAULT_PERCENT` the first time) |
+| `M3 U<us>` | Spindle on at a raw pulse width in microseconds (useful for tuning) |
+| `M4` | Same as `M3` (the ESC only turns one direction) |
+| `M5` | Spindle off, ramps down |
+| `M280 P1 S<angle or us>` | Also ramps. Values under 544 are treated as an angle (0-180), larger values as microseconds |
 
-## 8-Bit AVR Boards
+### LCD
 
-We intend to continue supporting 8-bit AVR boards in perpetuity, maintaining a single codebase that can apply to all machines. We want casual hobbyists and tinkerers and owners of older machines to benefit from the community's innovations just as much as those with fancier machines. Plus, those old AVR-based machines are often the best for your testing and feedback!
+**Main Menu > Spindle**
 
-## Hardware Abstraction Layer (HAL)
+- **Arm ESC**: drops straight to idle and re-runs the arm timer. Only needed to recover (for example after power cycling just the ESC).
+- **Speed %**: 0-100. The spindle follows as you turn the knob, with the ramp. 0 stops it.
 
-Marlin includes an abstraction layer to provide a common API for all the platforms it targets. This allows Marlin code to address the details of motion and user interface tasks at the lowest and highest levels with no system overhead, tying all events directly to the hardware clock.
+### Tuning (`Configuration_adv.h`)
 
-Every new HAL opens up a world of hardware. At this time we need HALs for RP2040 and the Duet3D family of boards. A HAL that wraps an RTOS is an interesting concept that could be explored. Did you know that Marlin includes a Simulator that can run on Windows, macOS, and Linux? Join the Discord to help move these sub-projects forward!
+| Setting | Meaning |
+|---|---|
+| `ESC_IDLE_US` | Pulse for 0% (stopped and armed). Default 1000 |
+| `ESC_START_US` | Pulse for 1%. Raise or lower until 1% just turns the motor. Default 1100 |
+| `ESC_MAX_US` | Pulse for 100%. Lower it to cap top speed. Default 2000 |
+| `ESC_ARM_TIME_MS` | Idle time before speed commands are accepted |
+| `ESC_RAMP_UP_US_PER_S` / `ESC_RAMP_DOWN_US_PER_S` | Ramp rates. Lower = gentler |
+| `ESC_DEFAULT_PERCENT` | Speed for `M3` with no `S` before anything has run |
 
-### Supported Platforms
+> **Never command full throttle while the ESC is arming.** BLHeli_S ESCs treat 100% during arming as the start of throttle calibration. The firmware only sends the idle pulse until the ESC is armed.
 
-| Platform             | MCU             | Example Boards                                             |
-|----------------------|-----------------|------------------------------------------------------------|
-| [Arduino AVR](//www.arduino.cc/)          | ATmega          | RAMPS, Melzi, RAMBo                                        |
-| [Teensy++ 2.0](//www.microchip.com/en-us/product/AT90USB1286)         | AT90USB1286     | Printrboard                                                |
-| [Arduino Due](//www.arduino.cc/en/Guide/ArduinoDue)          | SAM3X8E         | RAMPS-FD, RADDS, RAMPS4DUE                                 |
-| [ESP32](//github.com/espressif/arduino-esp32)                | ESP32           | FYSETC E4, E4d@BOX, MRR                                    |
-| [LPC1768](//www.nxp.com/products/processors-and-microcontrollers/arm-microcontrollers/general-purpose-mcus/lpc1700-cortex-m3/512-kb-flash-64-kb-sram-ethernet-usb-lqfp100-package:LPC1768FBD100)              | ARM® Cortex-M3  | MKS SBASE, Re-ARM, Selena Compact                          |
-| [LPC1769](//www.nxp.com/products/processors-and-microcontrollers/arm-microcontrollers/general-purpose-mcus/lpc1700-cortex-m3/512-kb-flash-64-kb-sram-ethernet-usb-lqfp100-package:LPC1769FBD100)              | ARM® Cortex-M3  | Smoothieboard, Azteeg X5 mini, TH3D EZBoard                |
-| [STM32F103](//www.st.com/en/microcontrollers-microprocessors/stm32f103.html)            | ARM® Cortex-M3  | Malyan M200, GTM32 Pro, MKS Robin, BTT SKR Mini            |
-| [STM32F401](//www.st.com/en/microcontrollers-microprocessors/stm32f401.html)            | ARM® Cortex-M4  | ARMED, Rumba32, SKR Pro, Lerdge, FYSETC S6, Artillery Ruby |
-| [STM32F7x6](//www.st.com/en/microcontrollers-microprocessors/stm32f7x6.html)            | ARM® Cortex-M7  | The Borg, RemRam V1                                        |
-| [STM32G0B1RET6](//www.st.com/en/microcontrollers-microprocessors/stm32g0x1.html)        | ARM® Cortex-M0+ | BigTreeTech SKR mini E3 V3.0                               |
-| [STM32H743xIT6](//www.st.com/en/microcontrollers-microprocessors/stm32h743-753.html)        | ARM® Cortex-M7  | BigTreeTech SKR V3.0, SKR EZ V3.0, SKR SE BX V2.0/V3.0     |
-| [SAMD51P20A](//www.adafruit.com/product/4064)           | ARM® Cortex-M4  | Adafruit Grand Central M4                                  |
-| [Teensy 3.5](//www.pjrc.com/store/teensy35.html)           | ARM® Cortex-M4  |                                                            |
-| [Teensy 3.6](//www.pjrc.com/store/teensy36.html)           | ARM® Cortex-M4  |                                                            |
-| [Teensy 4.0](//www.pjrc.com/store/teensy40.html)           | ARM® Cortex-M7  |                                                            |
-| [Teensy 4.1](//www.pjrc.com/store/teensy41.html)           | ARM® Cortex-M7  |                                                            |
-| Linux Native         | x86/ARM/etc.    | Raspberry Pi                                               |
-| [All supported boards](//marlinfw.org/docs/hardware/boards.html#boards-list) | All platforms   | All boards                                                 |
+## Example cut program
 
-## Marlin Support
+```gcode
+G21                 ; millimetres
+G90                 ; absolute positioning
+G28                 ; home all axes (Y squares itself with the dual endstops)
+G29 L0              ; load the UBL mesh from slot 0
+G29 A               ; turn UBL on
+M3 S60              ; spindle on at 60%, waits for the ramp
+G1 Z18 F720         ; raise to travel height
+; ... cutting moves ...
+G1 Z10
+G28 X Y
+M5                  ; spindle off, ramps down
+```
 
-The Issue Queue is reserved for Bug Reports and Feature Requests. Please use the following resources for help with configuration and troubleshooting:
+## Building and flashing
 
-- [Marlin Documentation](//marlinfw.org) - Official Marlin documentation
-- [Marlin Discord](//discord.com/servers/marlin-firmware-461605380783472640) - Discuss issues with Marlin users and developers
-- Facebook Group ["Marlin Firmware"](//www.facebook.com/groups/1049718498464482/)
-- RepRap.org [Marlin Forum](//forums.reprap.org/list.php?415)
-- Facebook Group ["Marlin Firmware for 3D Printers"](//www.facebook.com/groups/3Dtechtalk/)
-- [Marlin Configuration](//www.youtube.com/results?search_query=marlin+configuration) on YouTube
+The project builds with [PlatformIO](https://platformio.org/) (VS Code extension or CLI). The default environment is `mega2560`.
 
-## Contributing Patches
+```sh
+pio run                  # build
+pio run -t upload        # build and flash over USB
+```
 
-You can contribute patches by submitting a Pull Request to the ([bugfix-2.1.x](//github.com/MarlinFirmware/Marlin/tree/bugfix-2.1.x)) branch.
+The serial console is 250000 baud. After a reboot, Marlin prints why it restarted: `PowerUp`, `External Reset`, `Brown out Reset` or `Watchdog Reset`. If the board ever resets on its own while cutting, that line is the first clue.
 
-- We use branches named with a "bugfix" or "dev" prefix to fix bugs and integrate new features.
-- Follow the [Coding Standards](//marlinfw.org/docs/development/coding_standards.html) to gain points with the maintainers.
-- Please submit Feature Requests and Bug Reports to the [Issue Queue](//github.com/MarlinFirmware/Marlin/issues/new/choose). See above for user support.
-- Whenever you add new features, be sure to add one or more build tests to `buildroot/tests`. Any tests added to a PR will be run within that PR on GitHub servers as soon as they are pushed. To minimize iteration be sure to run your new tests locally, if possible. 
-  - Local build tests: 
-    - All: `make tests-config-all-local`
-    - Single: `make tests-config-single-local TEST_TARGET=...`
-  - Local build tests in Docker: 
-    - All: `make tests-config-all-local-docker`
-    - Single: `make tests-config-all-local-docker TEST_TARGET=...`
-  - To run all unit test suites: 
-    - Using PIO: `platformio run -t test-marlin`
-    - Using Make: `make unit-test-all-local`
-    - Using Docker + make: `maker unit-test-all-local-docker`
-  - To run a single unit test suite: 
-    - Using PIO: `platformio run -t marlin_<test-suite-name>`
-    - Using make: `make unit-test-single-local TEST_TARGET=<test-suite-name>`
-    - Using Docker + make: `maker unit-test-single-local-docker TEST_TARGET=<test-suite-name>`
-- If your feature can be unit tested, add one or more unit tests. For more information see our documentation on [Unit Tests](test).
+## Repository layout
 
-## Contributors
+| Path | Contents |
+|---|---|
+| `Marlin/Configuration.h`, `Configuration_adv.h` | Machine configuration, including the ESC spindle settings |
+| `Marlin/src/feature/esc_spindle.*`, `esc_ramp.h` | ESC spindle driver (arming, ramp, `M3`/`M5`) |
+| `Marlin/src/lcd/menu/menu_esc_spindle.cpp` | LCD Spindle menu |
+| `Marlin/src/gcode/control/M280.cpp` | `M280` routes the ESC servo through the ramp |
+| `Marlin/src/MarlinCore.cpp` | Boot init, ramp tick, abort/kill hooks |
+| everything else | Stock Marlin 2.1 |
 
-Marlin is constantly improving thanks to a huge number of contributors from all over the world bringing their specialties and talents. Huge thanks are due to [all the contributors](//github.com/MarlinFirmware/Marlin/graphs/contributors) who regularly patch up bugs, help direct traffic, and basically keep Marlin from falling apart. Marlin's continued existence would not be possible without them.
+## License and credits
 
-Marlin Firmware original logo design by Ahmet Cem TURAN [@ahmetcemturan](//github.com/ahmetcemturan).
-
-## Project Leadership
-
-| Name                   | Role         | Link            | Donate    |
-|------------------------|--------------|-----------------|-----------|
-| 🇺🇸 Scott Lahteine    | Project Lead | [[@thinkyhead](//github.com/thinkyhead)]   | [💸 Donate](//marlinfw.org/docs/development/contributing.html#donate) |
-| 🇺🇸 Roxanne Neufeld   | Admin        | [[@Roxy-3D](//github.com/Roxy-3D)]      |           |
-| 🇺🇸 Keith Bennett     | Admin        | [[@thisiskeithb](//github.com/thisiskeithb)] | [💸 Donate](//github.com/sponsors/thisiskeithb) |
-| 🇺🇸 Jason Smith       | Admin        | [[@sjasonsmith](//github.com/sjasonsmith)]  |           |
-| 🇧🇷 Victor Oliveira   | Admin        | [[@rhapsodyv](//github.com/rhapsodyv)]    |           |
-| 🇬🇧 Chris Pepper      | Admin        | [[@p3p](//github.com/p3p)]          |           |
-| 🇳🇿 Peter Ellens      | Admin        | [[@ellensp](//github.com/ellensp)]      | [💸 Donate](//ko-fi.com/ellensp) |
-| 🇺🇸 Bob Kuhn          | Admin        | [[@Bob-the-Kuhn](//github.com/Bob-the-Kuhn)] |           |
-| 🇳🇱 Erik van der Zalm | Founder      | [[@ErikZalm](//github.com/ErikZalm)]     |           |
-
-## Star History
-
-<a id="starchart" href="https://star-history.com/#MarlinFirmware/Marlin&Date">
-<picture>
-<source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/svg?repos=MarlinFirmware/Marlin&type=Date&theme=dark" />
-<source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/svg?repos=MarlinFirmware/Marlin&type=Date" />
-<img alt="Star History Chart" src="https://api.star-history.com/svg?repos=MarlinFirmware/Marlin&type=Date" />
-</picture>
-</a>
-
-## License
-
-Marlin is published under the [GPL license](/LICENSE) because we believe in open development. The GPL comes with both rights and obligations. Whether you use Marlin firmware as the driver for your open or closed-source product, you must keep Marlin open, and you must provide your compatible Marlin source code to end users upon request. The most straightforward way to comply with the Marlin license is to make a fork of Marlin on Github, perform your modifications, and direct users to your modified fork.
+Marlin is licensed under GPL-3.0 (see [LICENSE](LICENSE)). This project is built on the work of the [Marlin contributors](https://github.com/MarlinFirmware/Marlin/graphs/contributors) and keeps the same license. Upstream documentation lives at [marlinfw.org](https://marlinfw.org/).

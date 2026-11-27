@@ -28,6 +28,10 @@
 #include "../../module/servo.h"
 #include "../../module/planner.h"
 
+#if ENABLED(ESC_SPINDLE)
+  #include "../../feature/esc_spindle.h"
+#endif
+
 /**
  * M280: Get or set servo position.
  *  P<index> - Servo index
@@ -47,6 +51,16 @@ void GcodeSuite::M280() {
     if (parser.seenval('S')) {
       const int anew = parser.value_int();
       if (anew >= 0) {
+        #if ENABLED(ESC_SPINDLE)
+          if (servo_index == ESC_SERVO_NR) {          // The ESC ramps instead of jumping
+            planner.synchronize();
+            esc.wait_armed();
+            // Angles (< 544) map like the servo library: 0-180 -> 544-2400 us. Larger values are microseconds.
+            esc.set_target_us(anew < 544 ? uint16_t(544 + (_MIN(anew, 180) * 1856L) / 180) : uint16_t(anew));
+            esc.wait_until_settled();
+            return;
+          }
+        #endif
         #if ENABLED(POLARGRAPH)
           if (parser.seenval('T')) { // (ms) Total duration of servo move
             const int16_t t = constrain(parser.value_int(), 0, 10000);

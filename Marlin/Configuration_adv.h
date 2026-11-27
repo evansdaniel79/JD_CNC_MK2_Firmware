@@ -2680,54 +2680,32 @@
 // @section cnc
 
 /**
- * Spindle & Laser control for Servo/ESC
+ * ESC Spindle (JD CNC MK2)
  *
- * Sends 50Hz servo pulses on D11 so you can control
- * an RC ESC or hobby servo using M3, M4, and M5 commands.
+ * Drives the brushless spindle ESC (BLHeli / RC-plane style) from a servo port.
+ *  - The idle pulse is sent at boot so the ESC arms itself automatically.
+ *  - Speed is a percentage: 0% = stopped, 100% = full throttle.
+ *  - Every speed change ramps smoothly at the rates below.
+ *
+ * G-code:  M3 S<0-100>  spindle on (ramped)   M3 U<us>  raw pulse width
+ *          M5           spindle off (ramped)  M280 P<ESC_SERVO_NR> S<angle|us> also ramps
+ * LCD:     Main Menu > Spindle (Arm ESC button, Speed % 0-100)
+ *
+ * Do NOT command full throttle while the ESC is arming: BLHeli_S starts throttle
+ * calibration if it sees 100% during arming. The arm sequence here only sends idle.
  */
-//#define SPINDLE_FEATURE
-//#define LASER_FEATURE
-
-#if EITHER(SPINDLE_FEATURE, LASER_FEATURE)
-  #define SPINDLE_LASER_ACTIVE_STATE    LOW    // LOW = active, HIGH = inactive
-
-  // Use PWM output for speed/position
-  #define SPINDLE_LASER_USE_PWM
-  #if ENABLED(SPINDLE_LASER_USE_PWM)
-    #define SPINDLE_LASER_PWM_INVERT    true  // Normal polarity
-    #define SPINDLE_LASER_FREQUENCY     50     // 50 Hz = standard servo/ESC frequency
-  #endif
-
-  /**
-   * Set units to SERVO so M3 S0–S180 maps directly to angle (or ESC throttle).
-   * Options: SERVO, PERCENT, PWM255
-   */
-  #define CUTTER_POWER_UNIT PERCENT
-
-  // Output pin for servo/ESC signal
-  #define SPINDLE_LASER_PWM_PIN 5
-
-  /**
-   * Relative Cutter Power mapping for servo/ESC:
-   * Maps M3 S0 to ~1ms pulse and M3 S180 to ~2ms pulse.
-   */
-  #define CUTTER_POWER_RELATIVE
-  #if ENABLED(SPINDLE_FEATURE) && ENABLED(SPINDLE_LASER_USE_PWM)
-    #define SPEED_POWER_MIN       1   // µs pulse width at S0
-    #define SPEED_POWER_MAX       2   // µs pulse width at S180
-    #define SPEED_POWER_STARTUP   1   // µs at startup (keeps ESC at idle)
-  #endif
-
-  #if ENABLED(SPINDLE_FEATURE)
-    #define SPINDLE_CHANGE_DIR_STOP
-    #define SPINDLE_INVERT_DIR          false
-
-    // Delay for ESC arming and stopping
-    #define SPINDLE_LASER_POWERUP_DELAY   3000  // ms to arm ESC after M3/M4
-    #define SPINDLE_LASER_POWERDOWN_DELAY 1000  // ms after M5
-  #endif
-
-#endif // SPINDLE_FEATURE || LASER_FEATURE
+#define ESC_SPINDLE
+#if ENABLED(ESC_SPINDLE)
+  #define ESC_SERVO_NR              1   // Servo index (M280 P<n>). The BLTouch stays on servo 0.
+  #define ESC_IDLE_US            1000   // (µs) Pulse for 0% / armed and stopped
+  #define ESC_START_US           1100   // (µs) Pulse for 1%. Raise/lower until 1% just turns the motor.
+  #define ESC_MAX_US             2000   // (µs) Pulse for 100%. Lower this to cap top speed.
+  #define ESC_ARM_TIME_MS        2500   // (ms) Idle time after boot / Arm before speed commands are accepted
+  #define ESC_RAMP_UP_US_PER_S    400   // (µs/s) Speed-up rate.   400 = about 2.5 s from 0 to 100%
+  #define ESC_RAMP_DOWN_US_PER_S  800   // (µs/s) Slow-down rate.  800 = about 1.25 s from 100% to 0
+  #define ESC_TICK_MS              20   // (ms) Ramp update interval (one servo frame)
+  #define ESC_DEFAULT_PERCENT      50   // (%) Speed used by M3 when no S is given and nothing ran before
+#endif
 
 // @section filament width
 

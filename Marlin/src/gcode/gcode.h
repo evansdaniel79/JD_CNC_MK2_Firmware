@@ -615,7 +615,7 @@ private:
     static void M0_M1();
   #endif
 
-  #if HAS_CUTTER
+  #if EITHER(HAS_CUTTER, ESC_SPINDLE)
     static void M3_M4(const bool is_M4);
     static void M5();
   #endif
