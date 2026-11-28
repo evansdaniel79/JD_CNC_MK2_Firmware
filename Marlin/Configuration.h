@@ -1245,7 +1245,7 @@
  */
 //#define Z_IDLE_HEIGHT Z_HOME_POS
 
-#define Z_HOMING_HEIGHT  12.1    // (mm) Minimal Z height before homing (G28). Set to Z_CLEARANCE_DEPLOY_PROBE + 7.1 (probe Z offset) so the probe deploy needs no second lift
+#define Z_HOMING_HEIGHT  13      // (mm) Minimal Z height before homing (G28). Must be a whole number (used in #if). 13 >= Z_CLEARANCE_DEPLOY_PROBE 5 + 7.1 probe Z offset, so the probe deploy needs no second lift
                                   // Be sure to have this much clearance over your Z_MAX_POS to prevent grinding.
 
 #define Z_AFTER_HOMING  10      // (mm) Height to move to after homing Z
