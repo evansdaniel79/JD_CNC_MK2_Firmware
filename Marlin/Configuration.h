@@ -1129,8 +1129,8 @@
  * Example: 'M851 Z-5' with a CLEARANCE of 4  =>  9mm from bed to nozzle.
  *     But: 'M851 Z+1' with a CLEARANCE of 2  =>  2mm from bed to nozzle.
  */
-#define Z_CLEARANCE_DEPLOY_PROBE   10 // (mm) Z Clearance for Deploy/Stow
-#define Z_CLEARANCE_BETWEEN_PROBES  10 // (mm) Z Clearance between probe points
+#define Z_CLEARANCE_DEPLOY_PROBE    5 // (mm) Z Clearance for Deploy/Stow. Marlin raises to this + 7.1 (the probe Z offset) = 12.1 mm before deploying
+#define Z_CLEARANCE_BETWEEN_PROBES   5 // (mm) Z Clearance between probe points. Also the back-off distance of the Z homing re-bump
 //#define Z_CLEARANCE_MULTI_PROBE     5 // (mm) Z Clearance between multiple probes
 #define Z_AFTER_PROBING           10 // (mm) Z position after probing is done
 
@@ -1245,7 +1245,7 @@
  */
 //#define Z_IDLE_HEIGHT Z_HOME_POS
 
-#define Z_HOMING_HEIGHT  10      // (mm) Minimal Z height before homing (G28) for Z clearance above the bed, clamps, ...
+#define Z_HOMING_HEIGHT  12.1    // (mm) Minimal Z height before homing (G28). Set to Z_CLEARANCE_DEPLOY_PROBE + 7.1 (probe Z offset) so the probe deploy needs no second lift
                                   // Be sure to have this much clearance over your Z_MAX_POS to prevent grinding.
 
 #define Z_AFTER_HOMING  10      // (mm) Height to move to after homing Z
