@@ -32,6 +32,19 @@ static inline uint16_t esc_ramp_step(const uint16_t cur, const uint16_t tgt,
 }
 
 /**
+ * Convert a pulse width back to a speed percentage (inverse of esc_percent_to_us).
+ * <= idle_us -> 0, anything above idle but below start_us -> 1.
+ */
+static inline uint8_t esc_us_to_percent(const uint16_t us, const uint16_t idle_us,
+                                        const uint16_t start_us, const uint16_t max_us) {
+  if (us <= idle_us) return 0;
+  if (us <= start_us) return 1;
+  if (us >= max_us) return 100;
+  const uint32_t span = max_us - start_us;
+  return (uint8_t)(1 + (((uint32_t)(us - start_us) * 99UL) + span / 2) / span);
+}
+
+/**
  * Convert a speed percentage to a pulse width.
  *
  * 0%        -> idle_us (stopped / armed)

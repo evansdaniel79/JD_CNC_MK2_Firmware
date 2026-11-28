@@ -15,6 +15,7 @@
 #if ENABLED(ESC_SPINDLE)
 
 #include <stdint.h>
+#include "esc_ramp.h"
 
 class EscSpindle {
 public:
@@ -37,6 +38,7 @@ public:
   static bool is_armed()      { return armed; }
   static uint16_t current_us() { return cur_us; }
   static uint16_t target_us()  { return tgt_us; }
+  static uint8_t current_percent() { return esc_us_to_percent(cur_us, ESC_IDLE_US, ESC_START_US, ESC_MAX_US); }
 
 private:
   static bool initialized, armed;

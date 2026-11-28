@@ -42,6 +42,10 @@
 
 #include "../../MarlinCore.h" // for printingIsActive()
 
+#if ENABLED(ESC_SPINDLE)
+  #include "../../feature/esc_spindle.h"
+#endif
+
 #if ENABLED(FILAMENT_LCD_DISPLAY)
   #include "../../feature/filwidth.h"
   #include "../../module/planner.h"
@@ -487,6 +491,35 @@ FORCE_INLINE void _draw_axis_value(const AxisEnum axis, const char *value, const
  * Called as needed to update the current display stripe.
  * Use the PAGE_CONTAINS macros to avoid pointless draw calls.
  */
+#if ENABLED(ESC_SPINDLE)
+
+  // Spindle readout goes where the fan icon normally sits (top right)
+  #define SPINDLE_ICON_X (LCD_PIXEL_WIDTH - 24)
+  #define SPINDLE_ICON_Y 2
+  #define SPINDLE_TEXT_X (SPINDLE_ICON_X - 1)
+  #define SPINDLE_TEXT_Y 28
+
+  /**
+   * Spindle icon (20 x 19): a motor with a rotor that turns and a needle that
+   * bobs over the foam sheet while the spindle runs. Built from boxes and lines
+   * so no bitmap data is needed. f = animation frame 0..3.
+   */
+  static void draw_spindle_icon(const uint8_t x, const uint8_t y, const bool running, const uint8_t f) {
+    const uint8_t cx = x + 10, cy = y + 6;
+    u8g.drawFrame(x + 3, y, 14, 12);                           // Motor body
+    switch (running ? (f & 3) : 0) {                           // Rotor spokes (4 frames = half a turn)
+      case 0: u8g.drawHLine(cx - 4, cy, 9); break;
+      case 1: for (uint8_t i = 0; i < 9; i++) u8g.drawBox(cx - 4 + i, cy - 4 + i, 1, 1); break;
+      case 2: u8g.drawVLine(cx, cy - 4, 9); break;
+      case 3: for (uint8_t i = 0; i < 9; i++) u8g.drawBox(cx + 4 - i, cy - 4 + i, 1, 1); break;
+    }
+    constexpr uint8_t bob[4] = { 0, 1, 2, 1 };
+    u8g.drawVLine(cx, y + 12, 3 + (running ? bob[f & 3] : 0)); // Needle
+    u8g.drawHLine(x + 2, y + 18, 16);                          // Foam sheet
+  }
+
+#endif // ESC_SPINDLE
+
 void MarlinUI::draw_status_screen() {
   constexpr int xystorage = TERN(INCH_MODE_SUPPORT, 8, 5);
   static char xstring[TERN(LCD_SHOW_E_TOTAL, 12, xystorage)];
@@ -613,7 +646,7 @@ void MarlinUI::draw_status_screen() {
 
   const bool blink = ui.get_blink();
 
-  #if DO_DRAW_FAN
+  #if DO_DRAW_FAN && DISABLED(ESC_SPINDLE)
     #if STATUS_FAN_FRAMES > 2
       static bool old_blink;
       static uint8_t fan_frame;
@@ -635,6 +668,11 @@ void MarlinUI::draw_status_screen() {
         #endif
         status_fan0_bmp
       );
+  #endif
+
+  #if ENABLED(ESC_SPINDLE)
+    if (PAGE_CONTAINS(SPINDLE_ICON_Y, SPINDLE_ICON_Y + 18))
+      draw_spindle_icon(SPINDLE_ICON_X, SPINDLE_ICON_Y, esc.current_us() > ESC_IDLE_US, (millis() / 120) & 3);
   #endif
 
   //
@@ -700,7 +738,7 @@ void MarlinUI::draw_status_screen() {
     TERN_(DO_DRAW_AMMETER, _draw_ammeter_status());
 
     // Fan, if a bitmap was provided
-    #if DO_DRAW_FAN
+    #if DO_DRAW_FAN && DISABLED(ESC_SPINDLE)
       if (PAGE_CONTAINS(STATUS_FAN_TEXT_Y - INFO_FONT_ASCENT, STATUS_FAN_TEXT_Y - 1)) {
         char c = '%';
         uint16_t spd = thermalManager.fan_speed[0];
@@ -713,6 +751,20 @@ void MarlinUI::draw_status_screen() {
           #endif
           lcd_put_u8str(STATUS_FAN_TEXT_X, STATUS_FAN_TEXT_Y, i16tostr3rj(thermalManager.pwmToPercent(spd)));
           lcd_put_lchar(c);
+        }
+      }
+    #endif
+
+    // Spindle state: ARM while arming, OFF when stopped, otherwise the live speed %
+    #if ENABLED(ESC_SPINDLE)
+      if (PAGE_CONTAINS(SPINDLE_TEXT_Y - INFO_FONT_ASCENT, SPINDLE_TEXT_Y - 1)) {
+        if (!esc.is_armed())
+          lcd_put_u8str(SPINDLE_TEXT_X + 4, SPINDLE_TEXT_Y, "ARM");
+        else if (esc.current_us() <= ESC_IDLE_US)
+          lcd_put_u8str(SPINDLE_TEXT_X + 4, SPINDLE_TEXT_Y, "OFF");
+        else {
+          lcd_put_u8str(SPINDLE_TEXT_X, SPINDLE_TEXT_Y, i16tostr3rj(esc.current_percent()));
+          lcd_put_lchar('%');
         }
       }
     #endif
