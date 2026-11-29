@@ -1129,7 +1129,7 @@
  * Example: 'M851 Z-5' with a CLEARANCE of 4  =>  9mm from bed to nozzle.
  *     But: 'M851 Z+1' with a CLEARANCE of 2  =>  2mm from bed to nozzle.
  */
-#define Z_CLEARANCE_DEPLOY_PROBE    5 // (mm) Pin tip height above the sheet at deploy/stow. Marlin raises to this + 5 (probe offset) = 10 mm nozzle height = Z_HOMING_HEIGHT
+#define Z_CLEARANCE_DEPLOY_PROBE    9 // (mm) Pin tip height above the sheet at deploy/stow. Marlin raises to this + 5 (probe offset) = 14 mm nozzle height = Z_HOMING_HEIGHT
 #define Z_CLEARANCE_BETWEEN_PROBES   5 // (mm) Z Clearance between probe points. Also the back-off distance of the Z homing re-bump
 //#define Z_CLEARANCE_MULTI_PROBE     5 // (mm) Z Clearance between multiple probes
 #define Z_AFTER_PROBING           10 // (mm) Z position after probing is done
@@ -1245,10 +1245,10 @@
  */
 //#define Z_IDLE_HEIGHT Z_HOME_POS
 
-#define Z_HOMING_HEIGHT  10      // (mm) Nozzle height before homing (G28). Must be a whole number (used in #if). = Z_CLEARANCE_DEPLOY_PROBE 5 + 5 probe offset, so deploy needs no second lift
+#define Z_HOMING_HEIGHT  14      // (mm) Nozzle height before homing (G28). Whole number only (used in #if). 14 = needle stroke 11 + 3 mm margin, so a needle stopped at the bottom of its stroke never drags during travel. Also = DEPLOY clearance 9 + 5 probe offset
                                   // Be sure to have this much clearance over your Z_MAX_POS to prevent grinding.
 
-#define Z_AFTER_HOMING  10      // (mm) Height after homing Z. Same as the post-stow height so there is no extra move
+#define Z_AFTER_HOMING  14      // (mm) Travel height after homing: needle fully down (11 mm) still clears the sheet by 3 mm
 
 // Direction of endstops when homing; 1=MAX, -1=MIN
 // :[-1,1]
