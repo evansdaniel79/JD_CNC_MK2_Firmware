@@ -1502,7 +1502,7 @@
    */
   #define ENABLE_LEVELING_FADE_HEIGHT
   #if ENABLED(ENABLE_LEVELING_FADE_HEIGHT)
-    #define DEFAULT_LEVELING_FADE_HEIGHT 10.0 // (mm) Default fade height.
+    #define DEFAULT_LEVELING_FADE_HEIGHT 0.0 // (mm) 0 = no fade: the mesh is applied at every Z height (CNC: constant clearance over the sheet, including at travel height)
   #endif
 
   /**
