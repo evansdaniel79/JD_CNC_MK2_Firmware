@@ -1052,7 +1052,7 @@
  *     |    [-]    |
  *     O-- FRONT --+
  */
-#define NOZZLE_TO_PROBE_OFFSET { 16, 0, -11 } // X, Y, Z offsets
+#define NOZZLE_TO_PROBE_OFFSET { 16, 0, -5 } // X, Y, Z. Z = -(deployed pin tip below nozzle tip), measured about 5 mm. Fine-tune with M851
 
 // Most probes should stay away from the edges of the bed, but
 // with NOZZLE_AS_PROBE this can be negative for a wider probing area.
@@ -1129,7 +1129,7 @@
  * Example: 'M851 Z-5' with a CLEARANCE of 4  =>  9mm from bed to nozzle.
  *     But: 'M851 Z+1' with a CLEARANCE of 2  =>  2mm from bed to nozzle.
  */
-#define Z_CLEARANCE_DEPLOY_PROBE    2 // (mm) Marlin raises to this + 11 (the probe Z offset stored in EEPROM) = 13 mm, equal to Z_HOMING_HEIGHT, so deploy and stow add no extra lift
+#define Z_CLEARANCE_DEPLOY_PROBE    5 // (mm) Pin tip height above the sheet at deploy/stow. Marlin raises to this + 5 (probe offset) = 10 mm nozzle height = Z_HOMING_HEIGHT
 #define Z_CLEARANCE_BETWEEN_PROBES   5 // (mm) Z Clearance between probe points. Also the back-off distance of the Z homing re-bump
 //#define Z_CLEARANCE_MULTI_PROBE     5 // (mm) Z Clearance between multiple probes
 #define Z_AFTER_PROBING           10 // (mm) Z position after probing is done
@@ -1245,10 +1245,10 @@
  */
 //#define Z_IDLE_HEIGHT Z_HOME_POS
 
-#define Z_HOMING_HEIGHT  13      // (mm) Minimal Z height before homing (G28). Must be a whole number (used in #if). Equals Z_CLEARANCE_DEPLOY_PROBE 2 + 11 probe Z offset, so the probe deploy needs no second lift
+#define Z_HOMING_HEIGHT  10      // (mm) Nozzle height before homing (G28). Must be a whole number (used in #if). = Z_CLEARANCE_DEPLOY_PROBE 5 + 5 probe offset, so deploy needs no second lift
                                   // Be sure to have this much clearance over your Z_MAX_POS to prevent grinding.
 
-#define Z_AFTER_HOMING  13      // (mm) Height to move to after homing Z. Same as the post-stow height so there is no extra move
+#define Z_AFTER_HOMING  10      // (mm) Height after homing Z. Same as the post-stow height so there is no extra move
 
 // Direction of endstops when homing; 1=MAX, -1=MIN
 // :[-1,1]
@@ -1271,10 +1271,10 @@
 // Travel limits (linear=mm, rotational=°) after homing, corresponding to endstop positions.
 #define X_MIN_POS 0
 #define Y_MIN_POS 0
-#define Z_MIN_POS -9
+#define Z_MIN_POS 0   // Z0 = nozzle tip touching the top of the sheet being cut
 #define X_MAX_POS X_BED_SIZE
 #define Y_MAX_POS Y_BED_SIZE
-#define Z_MAX_POS 32
+#define Z_MAX_POS 41  // Same physical travel as before (was -9 to 32)
 //#define I_MIN_POS 0
 //#define I_MAX_POS 50
 //#define J_MIN_POS 0
